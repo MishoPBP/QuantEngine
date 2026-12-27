@@ -4,6 +4,7 @@ import argparse
 from decimal import Decimal, InvalidOperation
 
 from .engine import backtest, read_csv
+from .ledger import reconcile, write_fills
 
 
 def main():
@@ -12,13 +13,18 @@ def main():
     parser.add_argument("--fast", type=int, default=2)
     parser.add_argument("--slow", type=int, default=4)
     parser.add_argument("--cost-bps", default="0", help="One-way cost in basis points")
+    parser.add_argument("--fills", metavar="PATH", help="Export verified fills to a new CSV")
     args = parser.parse_args()
     try:
         cost = Decimal(args.cost_bps)
         results = []
         for spec, bars in read_csv(args.csv).items():
             result = backtest(spec, bars, fast=args.fast, slow=args.slow, cost_bps=cost)
+            if args.fills is not None:
+                reconcile(spec, bars, result, cost_bps=cost)
             results.append((spec, result))
+        if args.fills is not None:
+            write_fills(args.fills, (fill for _, r in results for fill in r.ledger))
     except (OSError, InvalidOperation, ValueError) as exc:
         parser.error(str(exc))
 

@@ -42,6 +42,18 @@ class Bar:
 
 
 @dataclass(frozen=True)
+class Fill:
+    """One opening execution. Positive units buy, negative units sell."""
+
+    day: date
+    instrument: Instrument
+    signed_units: Decimal
+    price: Decimal
+    cost_usd: Decimal
+    position_after: Decimal
+
+
+@dataclass(frozen=True)
 class Result:
     net_pnl: Decimal
     costs: Decimal
@@ -49,6 +61,7 @@ class Result:
     fills: int
     open_position: bool
     curve: tuple[tuple[date, Decimal], ...]
+    ledger: tuple[Fill, ...] = ()
 
 
 def read_csv(path: str | Path) -> dict[Instrument, list[Bar]]:
@@ -93,7 +106,7 @@ def backtest(instrument: Instrument, bars: list[Bar], *, fast: int = 2,
     fast_sum = slow_sum = pnl = costs = peak = drawdown = ZERO
     exposure = instrument.units * instrument.multiplier
     holding = False
-    fills = 0
+    ledger = []
     curve = []
     for i, bar in enumerate(bars):
         if i and bar.day <= bars[i - 1].day:
@@ -105,7 +118,14 @@ def backtest(instrument: Instrument, bars: list[Bar], *, fast: int = 2,
             cost = bar.open * exposure * cost_bps / 10000
             costs += cost
             pnl -= cost
-            fills += 1
+            ledger.append(Fill(
+                day=bar.day,
+                instrument=instrument,
+                signed_units=instrument.units if target else -instrument.units,
+                price=bar.open,
+                cost_usd=cost,
+                position_after=instrument.units if target else ZERO,
+            ))
             holding = target
         if holding:
             pnl += exposure * (bar.close - bar.open)
@@ -122,4 +142,4 @@ def backtest(instrument: Instrument, bars: list[Bar], *, fast: int = 2,
         if len(long_window) > slow:
             slow_sum -= long_window.popleft()
 
-    return Result(pnl, costs, drawdown, fills, holding, tuple(curve))
+    return Result(pnl, costs, drawdown, len(ledger), holding, tuple(curve), tuple(ledger))

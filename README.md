@@ -21,6 +21,37 @@ commodity       GOLD-DEMO        1       449.92      50.08     200.00   long
 crypto_future   BTC-DEMO         2         3.36       0.64       6.00   flat
 ```
 
+## Audit simulated trades
+
+Export the demo's eight fills in date order to a new file. The command refuses to overwrite an existing path.
+
+```sh
+python -m quantengine examples/markets.csv --cost-bps 2 --fills fills.csv
+```
+
+Each row records one execution at the open. Buys have positive `signed_units`, sells have negative ones, and `position_after` is the remaining quantity in the same units. The file keeps decimal values before display rounding. For example, the two stock rows are
+
+```csv
+date,market,symbol,side,signed_units,multiplier,price,cost_usd,position_after
+2026-03-06,stock,AAPL,BUY,10,1,204,0.408,10
+2026-03-11,stock,AAPL,SELL,-10,1,203,0.406,0
+```
+
+The $10 trading loss plus $0.814 in fees gives a net loss of $10.814. The summary rounds it to $10.81. An open position has no synthetic exit row. A run with no fills writes just the header.
+
+Before writing, QuantEngine replays each instrument's fills against its original bars. It checks opening prices, fees, position changes, every daily P&L value and final totals. A mismatch stops the export. To run the same check in Python, pass the original fee rate to `reconcile`. The integer `result.fills` counts executions and `result.ledger` contains their immutable records.
+
+```python
+from decimal import Decimal
+from quantengine import backtest, read_csv, reconcile
+
+for spec, bars in read_csv("examples/markets.csv").items():
+    result = backtest(spec, bars, cost_bps=Decimal("2"))
+    reconcile(spec, bars, result, cost_bps=Decimal("2"))
+    for fill in result.ledger:
+        print(fill.day, spec.symbol, fill.signed_units, fill.cost_usd)
+```
+
 ## Bring your own prices
 
 Save the following header in a CSV. Add more than `slow` daily observations per series. Use ascending ISO dates, positive USD prices, and a consistent session convention per instrument. Rows from several markets can be interleaved.

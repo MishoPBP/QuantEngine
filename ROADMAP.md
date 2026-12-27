@@ -6,7 +6,7 @@ December 24, 2026 through April 24, 2027. Target one tested improvement per Sund
 
 ## Month 1 · Data and strategy architecture
 
-- [ ] Dec 27 — Export a dated fill ledger and reconcile its costs and positions against the P&L curve.
+- [x] Dec 27 — Export a dated fill ledger and reconcile its costs and positions against the P&L curve.
 - [ ] Jan 3 — Separate strategy signals from execution. Test a buy-and-hold benchmark.
 - [ ] Jan 10 — Add a reusable historical data adapter with offline fixtures and a data quality report.
 - [ ] Jan 17 — Add session and gap checks for stock, FX, commodity and crypto calendars.
